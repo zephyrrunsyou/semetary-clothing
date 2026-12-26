@@ -1,5 +1,8 @@
 --!strict
+-- Each module loads in its own thread, so one that errors can't keep the others from starting.
 for _, module in script:WaitForChild("Controllers"):GetChildren() do
-	local controller: { start: () -> () } = (require :: any)(module)
-	task.spawn(controller.start)
+	task.spawn(function()
+		local controller: { start: () -> () } = (require :: any)(module)
+		controller.start()
+	end)
 end
