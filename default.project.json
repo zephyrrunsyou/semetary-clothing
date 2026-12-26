@@ -30,6 +30,7 @@
 		},
 		"Workspace": {
 			"$properties": {
+				"AllowThirdPartySales": true,
 				"StreamingEnabled": true,
 				"StreamingMinRadius": 128,
 				"StreamingTargetRadius": 512,
