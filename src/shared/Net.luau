@@ -7,6 +7,7 @@ return table.freeze({
 	TryItem = remotes:WaitForChild("TryItem") :: RemoteEvent, -- (assetId: number)
 	ResetAvatar = remotes:WaitForChild("ResetAvatar") :: RemoteEvent, -- ()
 	BuyItems = remotes:WaitForChild("BuyItems") :: RemoteEvent, -- (assetIds: { number })
+	PurchaseFinished = remotes:WaitForChild("PurchaseFinished") :: RemoteEvent, -- ()
 	TeleportToOutfit = remotes:WaitForChild("TeleportToOutfit") :: RemoteFunction, -- (code: string) -> TeleportResult
 	GetBoards = remotes:WaitForChild("GetBoards") :: RemoteFunction, -- () -> Boards
 
