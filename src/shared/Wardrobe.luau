@@ -20,6 +20,8 @@ local BODY_COLOR_PROPERTIES = {
 
 local BODY_ASSET_PROPERTIES = { "Head", "Face", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }
 
+local MAX_WORN_PER_SLOT = 4
+
 local Wardrobe = {}
 
 local function accessoryProperty(slot: Types.AccessorySlot): string
@@ -41,7 +43,8 @@ function Wardrobe.dress(description: HumanoidDescription, outfit: Types.Outfit)
 	end
 end
 
--- Shirts, pants and hair replace what is worn; other accessories are added to it.
+-- Shirts, pants and hair replace what is worn. Other accessories are added, and the oldest
+-- in a full slot makes room.
 function Wardrobe.wear(description: HumanoidDescription, assetId: number, slot: Types.ItemSlot)
 	if slot == "Shirt" then
 		description.Shirt = assetId
@@ -53,12 +56,16 @@ function Wardrobe.wear(description: HumanoidDescription, assetId: number, slot: 
 
 	local properties = description :: any
 	local property = accessoryProperty(slot)
-	local worn: string = properties[property]
-	if slot == "Hair" or worn == "" then
-		properties[property] = tostring(assetId)
-	elseif not table.find(string.split(worn, ","), tostring(assetId)) then
-		properties[property] = `{worn},{assetId}`
+	local current: string = properties[property]
+	local worn: { string } = if slot == "Hair" or current == "" then {} else string.split(current, ",")
+	if table.find(worn, tostring(assetId)) then
+		return
 	end
+	if #worn >= MAX_WORN_PER_SLOT then
+		table.remove(worn, 1)
+	end
+	table.insert(worn, tostring(assetId))
+	properties[property] = table.concat(worn, ",")
 end
 
 function Wardrobe.assetIds(description: HumanoidDescription): { number }
