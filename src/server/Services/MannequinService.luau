@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
+local Placement = require(script.Parent.Parent.Placement)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 
@@ -96,9 +97,7 @@ local function build(outfit: Outfit, pedestal: BasePart, folder: Folder)
 
 	model.Name = outfit.code
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-	-- The model's pivot is its head, so it is placed by its root instead.
-	local rootTarget = topOf(pedestal) * CFrame.new(0, ROOT_HEIGHT, 0)
-	model:PivotTo(rootTarget * root.CFrame:ToObjectSpace(model:GetPivot()))
+	Placement.moveRootTo(model, topOf(pedestal) * CFrame.new(0, ROOT_HEIGHT, 0))
 	model:AddTag(MANNEQUIN_TAG)
 	model.Parent = folder
 end
