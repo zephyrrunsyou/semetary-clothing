@@ -1,0 +1,14 @@
+{
+	"ClassName": "Folder",
+	"Children": [
+		{ "Name": "TryOutfit", "ClassName": "RemoteEvent" },
+		{ "Name": "TryItem", "ClassName": "RemoteEvent" },
+		{ "Name": "ResetAvatar", "ClassName": "RemoteEvent" },
+		{ "Name": "BuyItems", "ClassName": "RemoteEvent" },
+		{ "Name": "TeleportToOutfit", "ClassName": "RemoteFunction" },
+		{ "Name": "GetBoards", "ClassName": "RemoteFunction" },
+		{ "Name": "SpendersChanged", "ClassName": "RemoteEvent" },
+		{ "Name": "PurchaseMade", "ClassName": "RemoteEvent" },
+		{ "Name": "Notice", "ClassName": "RemoteEvent" }
+	]
+}
