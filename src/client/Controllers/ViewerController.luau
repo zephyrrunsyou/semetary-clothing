@@ -2,7 +2,6 @@
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local AvatarPreview = require(script.Parent.Parent.Ui.AvatarPreview)
 local Button = require(script.Parent.Parent.Ui.Button)
@@ -183,6 +182,7 @@ end
 local function reset(outfit: Types.Outfit?, player: Player?)
 	shownOutfit = outfit
 	shownPlayer = player
+	window.onDismissed = nil
 	local isOwnLook = not outfit and not player
 	tryOnButton.Visible = not isOwnLook
 	grid.pieceAction = if isOwnLook then TAKE_OFF else TRY
@@ -197,24 +197,20 @@ local function followLook(player: Player)
 end
 
 local function showMannequin(outfit: Types.Outfit)
-	local mannequins = Workspace:FindFirstChild("Mannequins")
-	local mannequin = if mannequins then mannequins:FindFirstChild(outfit.code) else nil
-	if mannequin and mannequin:IsA("Model") and mannequin:FindFirstChild("HumanoidRootPart") then
-		preview:showCopyOf(mannequin)
-		return
+	if not preview:copyMannequin(outfit) then
+		preview:buildMannequin(outfit)
 	end
-	local description = Instance.new("HumanoidDescription")
-	Wardrobe.dress(description, outfit)
-	preview:showDescription(description)
 end
 
-function ViewerController.viewOutfit(code: string)
+-- With `goBack`, that runs in place of closing the window. Trying the outfit on still closes it.
+function ViewerController.viewOutfit(code: string, goBack: (() -> ())?)
 	local outfit = Catalog.find(code)
 	if not outfit then
 		Notices.show("no outfit has that code. unlucky")
 		return
 	end
 	reset(outfit, nil)
+	window.onDismissed = goBack
 	window:setTitle("Outfit Viewer", outfit.code)
 	task.spawn(showMannequin, outfit)
 	task.spawn(showItems, Catalog.itemIds(outfit), {})

@@ -29,6 +29,17 @@ return {
 		assert(Catalog.find(string.rep("A", 1000)) == nil)
 	end,
 
+	["every outfit gets its day"] = function()
+		local secondsPerDay = 24 * 60 * 60
+		local seen: { [string]: boolean } = {}
+		for day = 1, #Catalog.OutfitsAcrossStreet do
+			local morning = Catalog.fitOfTheDay(day * secondsPerDay)
+			assert(morning == Catalog.fitOfTheDay((day + 1) * secondsPerDay - 1), "changed during the day")
+			assert(not seen[morning.code], `{morning.code} came up twice`)
+			seen[morning.code] = true
+		end
+	end,
+
 	["every outfit is built around a tee from the group"] = function()
 		local isTee: { [number]: boolean } = {}
 		for _, id in Items.Tees do

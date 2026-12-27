@@ -1,7 +1,12 @@
 --!strict
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Types = require(ReplicatedStorage.Shared.Types)
+local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 
 local New = require("./New")
 local Shape = require("./Shape")
@@ -27,6 +32,7 @@ type Fields = {
 	frame: ViewportFrame,
 	camera: Camera,
 	world: WorldModel,
+	isStill: boolean,
 	-- How far the player has turned the avatar.
 	heading: number,
 	swayedSeconds: number,
@@ -71,12 +77,12 @@ local function connectDragging(self: AvatarPreview)
 	end)
 end
 
-function AvatarPreview.new(properties: { [string]: any }): AvatarPreview
+local function create(properties: { [string]: any }, isStill: boolean): AvatarPreview
 	local camera: Camera = New("Camera", { FieldOfView = FIELD_OF_VIEW })
 	local world: WorldModel = New("WorldModel", {})
 	local frame: any = New("ViewportFrame", {
 		Name = "AvatarPreview",
-		Active = true,
+		Active = not isStill,
 		Ambient = Color3.fromRGB(150, 150, 155),
 		BackgroundColor3 = Theme.Color.Cell,
 		BackgroundTransparency = 0.45,
@@ -87,11 +93,12 @@ function AvatarPreview.new(properties: { [string]: any }): AvatarPreview
 		frame[property] = value
 	end
 
-	local self = setmetatable(
+	return setmetatable(
 		{
 			frame = frame,
 			camera = camera,
 			world = world,
+			isStill = isStill,
 			heading = 0,
 			swayedSeconds = 0,
 			dragX = nil,
@@ -100,8 +107,18 @@ function AvatarPreview.new(properties: { [string]: any }): AvatarPreview
 		} :: Fields,
 		AvatarPreview
 	)
+end
+
+-- Sways, and turns when it is dragged.
+function AvatarPreview.new(properties: { [string]: any }): AvatarPreview
+	local self = create(properties, false)
 	connectDragging(self)
 	return self
+end
+
+-- Never moves, so it costs nothing once it is drawn, and leaves presses to the button it lies in.
+function AvatarPreview.newStill(properties: { [string]: any }): AvatarPreview
+	return create(properties, true)
 end
 
 function AvatarPreview.clear(self: AvatarPreview)
@@ -118,6 +135,9 @@ local function restart(self: AvatarPreview)
 	self.heading = 0
 	self.swayedSeconds = 0
 	aimCamera(self)
+	if self.isStill then
+		return
+	end
 	table.insert(
 		self.connections,
 		RunService.PreRender:Connect(function(deltaTime)
@@ -167,16 +187,24 @@ local function present(self: AvatarPreview, model: Model)
 	model.Parent = self.world
 end
 
--- Shows a copy of a character or mannequin that is already in the world.
-function AvatarPreview.showCopyOf(self: AvatarPreview, model: Model)
-	restart(self)
-	present(self, copyOf(model))
+-- Shows a copy of the outfit's mannequin. Returns false when that hasn't streamed in.
+function AvatarPreview.copyMannequin(self: AvatarPreview, outfit: Types.Outfit): boolean
+	local mannequins = Workspace:FindFirstChild("Mannequins")
+	local mannequin = if mannequins then mannequins:FindFirstChild(outfit.code) else nil
+	if mannequin and mannequin:IsA("Model") and mannequin:FindFirstChild("HumanoidRootPart") then
+		restart(self)
+		present(self, copyOf(mannequin))
+		return true
+	end
+	return false
 end
 
--- Shows a mannequin in `description`, without a face like the ones on the street. Yields while it loads.
-function AvatarPreview.showDescription(self: AvatarPreview, description: HumanoidDescription)
+-- Shows the outfit on an avatar without a face, like the mannequins on the street. Yields while Roblox makes it.
+function AvatarPreview.buildMannequin(self: AvatarPreview, outfit: Types.Outfit)
 	restart(self)
 	local version = self.version
+	local description = Instance.new("HumanoidDescription")
+	Wardrobe.dress(description, outfit)
 	local ok, model = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R6)
 	end)

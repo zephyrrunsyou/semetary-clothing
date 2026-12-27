@@ -8,13 +8,11 @@ local UserInputService = game:GetService("UserInputService")
 
 local Button = require(script.Parent.Parent.Ui.Button)
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
-local Net = require(ReplicatedStorage.Shared.Net)
 local New = require(script.Parent.Parent.Ui.New)
-local Notices = require(script.Parent.Parent.Ui.Notices)
 local Responsive = require(script.Parent.Parent.Ui.Responsive)
 local Shape = require(script.Parent.Parent.Ui.Shape)
 local Theme = require(script.Parent.Parent.Ui.Theme)
-local Types = require(ReplicatedStorage.Shared.Types)
+local Travel = require(script.Parent.Parent.Travel)
 local Window = require(script.Parent.Parent.Ui.Window)
 
 local BAR_WIDTH = 330
@@ -40,12 +38,6 @@ local TELEPORT_TEXT = "TELEPORT"
 local PROGRESS_TEXT = "TELEPORTING..."
 local PROGRESS_DOTS = 3
 local SECONDS_PER_DOT = 0.25
-
-local MAX_CODE_SHOWN = 16
-local REFUSALS: { [Types.TeleportResult]: string } = {
-	NoCharacter = "you need a body for that",
-	TooFast = "slow down. they're not going anywhere",
-}
 
 local codeBox: TextBox = New("TextBox", {
 	Name = "Code",
@@ -155,32 +147,22 @@ local function animateProgress()
 	end
 end
 
--- Yields. Returns nil when the server couldn't be reached.
-local function requestTeleport(code: string): Types.TeleportResult?
-	isTravelling = true
-	local progress = task.spawn(animateProgress)
-	local ok, result = pcall(function()
-		return Net.TeleportToOutfit:InvokeServer(code)
-	end)
-	task.cancel(progress)
-	teleportButton.MaxVisibleGraphemes = -1
-	teleportButton.Text = TELEPORT_TEXT
-	isTravelling = false
-	return if ok then result else nil
-end
-
+-- Yields until the player has arrived.
 local function submit(code: string)
 	if isTravelling or code == "" then
 		return
 	end
-	local result = requestTeleport(code)
-	if result == "Arrived" then
+	isTravelling = true
+	local progress = task.spawn(animateProgress)
+	local hasArrived = Travel.toOutfit(code)
+	task.cancel(progress)
+	teleportButton.MaxVisibleGraphemes = -1
+	teleportButton.Text = TELEPORT_TEXT
+	isTravelling = false
+
+	if hasArrived then
 		codeBox.Text = ""
 		setOpen(false)
-	elseif result == "UnknownCode" then
-		Notices.show(`no outfit called {string.sub(code, 1, MAX_CODE_SHOWN)}. rip`)
-	else
-		Notices.show(if result then REFUSALS[result] else "the teleport broke. try again")
 	end
 end
 

@@ -52,7 +52,8 @@ type Fields = {
 	isCompact: boolean,
 	onCompactChanged: ((isCompact: boolean) -> ())?,
 	isOpen: boolean,
-	onClosed: (() -> ())?,
+	-- What the close button and B do instead of closing the window.
+	onDismissed: (() -> ())?,
 	-- Runs once a closed window has left the screen.
 	onHidden: (() -> ())?,
 	slide: Tween?,
@@ -150,6 +151,14 @@ local function fit(self: Window)
 	end
 end
 
+local function dismiss(self: Window)
+	if self.onDismissed then
+		self.onDismissed()
+	else
+		self:close()
+	end
+end
+
 -- Sizes are in 1080p pixels and include the header. Phones get `compactSize`, if there is one.
 function Window.new(title: string, size: Vector2, compactSize: Vector2?): Window
 	local titleLabel = createTitle(title)
@@ -219,14 +228,14 @@ function Window.new(title: string, size: Vector2, compactSize: Vector2?): Window
 			isCompact = false,
 			onCompactChanged = nil,
 			isOpen = false,
-			onClosed = nil,
+			onDismissed = nil,
 			onHidden = nil,
 			slide = nil,
 		} :: Fields,
 		Window
 	)
 	closeButton.Activated:Connect(function()
-		self:close()
+		dismiss(self)
 	end)
 
 	local function refit()
@@ -265,9 +274,6 @@ local function leave(self: Window)
 			end
 		end
 	end)
-	if self.onClosed then
-		self.onClosed()
-	end
 end
 
 function Window.open(self: Window)
@@ -289,7 +295,7 @@ function Window.open(self: Window)
 	end)
 	ContextActionService:BindActionAtPriority(CLOSE_ACTION, function(_, inputState): Enum.ContextActionResult?
 		if inputState == Enum.UserInputState.Begin then
-			self:close()
+			dismiss(self)
 		end
 		return Enum.ContextActionResult.Sink
 	end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.ButtonB)

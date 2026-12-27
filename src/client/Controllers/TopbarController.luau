@@ -7,6 +7,7 @@ local SocialService = game:GetService("SocialService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local BrowseController = require(script.Parent.BrowseController)
 local CommunityController = require(script.Parent.CommunityController)
 local Icon = require(script.Parent.Parent.Ui.Icon)
 local MovementController = require(script.Parent.MovementController)
@@ -15,6 +16,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local New = require(script.Parent.Parent.Ui.New)
 local Notices = require(script.Parent.Parent.Ui.Notices)
 local PoseController = require(script.Parent.PoseController)
+local RandomFitController = require(script.Parent.RandomFitController)
 local Responsive = require(script.Parent.Parent.Ui.Responsive)
 local SaveController = require(script.Parent.SaveController)
 local Shape = require(script.Parent.Parent.Ui.Shape)
@@ -38,7 +40,7 @@ local HIGHLIGHT_FADE = TweenInfo.new(0.1)
 local PAUSED_TRANSPARENCY = 0.6
 
 -- Leaves room for the longest song name at the largest text size a player can choose.
-local MIN_WIDTH_FOR_LABELS = 780
+local MIN_WIDTH_FOR_LABELS = 920
 
 local MENU_TOP = CHIP_TOP + CHIP_HEIGHT + CHIP_GAP
 local MENU_WIDTH = 260
@@ -303,6 +305,7 @@ local function fillMenu()
 	addAction({ icon = "person-standing-arrow-reverse", label = "Reset Avatar" }, function()
 		Net.ResetAvatar:FireServer()
 	end)
+	addAction({ icon = "two-stacked-dice", label = "Random Fit" }, RandomFitController.visit)
 	addToggle(
 		{ icon = "pause-large", label = "Stop Animations" },
 		{ icon = "play-large", label = "Play Animations" },
@@ -336,6 +339,11 @@ local function createChips(): { Item }
 		ViewerController.viewWorn,
 		{ LayoutOrder = 2, Parent = left }
 	)
+	local browse = createChip(
+		{ icon = "four-squares-grid", label = "All Fits" },
+		BrowseController.open,
+		{ LayoutOrder = 3, Parent = left }
+	)
 	local music = createChip({ icon = "music-note", label = "Music" }, MusicController.toggle, {
 		AnchorPoint = Vector2.new(1, 0),
 		Parent = screen,
@@ -349,7 +357,7 @@ local function createChips(): { Item }
 	MusicController.Changed:Connect(showSong)
 	showSong(MusicController.current())
 
-	return { actionsChip, wearing, music }
+	return { actionsChip, wearing, browse, music }
 end
 
 function TopbarController.start()
