@@ -60,9 +60,10 @@ local function askIfOwned(player: Player, assetId: number): boolean?
 	return nil
 end
 
+-- Only what the street sells counts. Someone can wear an item of their own and change its price at any time.
 local function recordSale(player: Player, assetId: number)
 	local item = ItemDetails.peek(assetId)
-	if not item or not item.price then
+	if not Catalog.slotOf(assetId) or not item or not item.price then
 		return
 	end
 	SpendService.record(player, item.price)

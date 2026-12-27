@@ -34,7 +34,7 @@ The files are the source of truth. Changes made in Studio are lost with the next
 3. Fill in the page with [page/listing.md](page/listing.md). It has the name, the description, the images and the settings.
 4. Release it with **File > Publish > Continue**: until then only the community's developers can join. The community owner must have passed Roblox's age check. [Who can play](page/listing.md#who-can-play) explains how to open the game to everyone.
 
-The spending board keeps its numbers in the ordered data store `RobuxSpent`, which you can also register as a [Roblox leaderboard](https://create.roblox.com/docs/players/leaderboards). It counts list prices, so someone with a Roblox Plus discount paid a little less than it says. Studio uses a store of its own, `RobuxSpentStudio`, because nothing bought there is paid for.
+The spending board keeps its numbers in the ordered data store `RobuxSpent`, which you can also register as a [Roblox leaderboard](https://create.roblox.com/docs/players/leaderboards). It counts the full price of pieces from the street, so buyers with a Roblox Plus discount or a [regional price](https://create.roblox.com/docs/production/monetization/regional-pricing) paid less than it says. Pieces bought from other players' fits don't count, because anyone can wear an item of their own and put any price on it. Studio uses a store of its own, `RobuxSpentStudio`, because nothing bought there is paid for.
 
 ## See what sells
 
@@ -44,7 +44,7 @@ Once the game is released, **Analytics > Explore** in the Creator Dashboard has 
 |---|---|---|
 | `OutfitTried` | outfits tried on | outfit code |
 | `OutfitVisited` | trips to a mannequin by outfit code or Random Fit | outfit code |
-| `ItemSold` | items sold; the sum is the Robux paid | item name |
+| `ItemSold` | pieces from the street that were sold; the sum is their full price in Robux | item name |
 
 ## Add an outfit
 
