@@ -46,6 +46,7 @@ Keep at least two thumbnails active on the Home Page tab: Roblox then shows each
 | Server size | 30 |
 | Devices | All |
 | Private servers | Free |
+| Audience > Communication Settings > Allow cross-server chat | Off. Its text box would stay on top of the Actions menu |
 
 ## Who can play
 
