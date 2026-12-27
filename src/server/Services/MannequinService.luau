@@ -125,9 +125,14 @@ function MannequinService.start()
 		if #pedestals < #outfits then
 			warn(`{#outfits - #pedestals} {side} outfits have no pedestal`)
 		end
-		for index = 1, math.min(#pedestals, #outfits) do
-			pedestalByCode[outfits[index].code] = pedestals[index]
-			table.insert(queue, outfits[index])
+		for index, pedestal in pedestals do
+			local outfit = outfits[index]
+			if outfit then
+				pedestalByCode[outfit.code] = pedestal
+				table.insert(queue, outfit)
+			else
+				pedestal:Destroy()
+			end
 		end
 	end
 
