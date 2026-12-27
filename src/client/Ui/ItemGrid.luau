@@ -147,7 +147,7 @@ local function describe(cell: Cell, item: Types.Item?, isOwned: boolean)
 	cell.price.Text, cell.price.TextColor3 = priceLine(item, isOwned)
 
 	local purchase = cell.actions[1]
-	local canBuy = not isOwned and (not item or item.price ~= nil)
+	local canBuy = not isOwned and item ~= nil and item.price ~= nil
 	if not canBuy and GuiService.SelectedObject == purchase then
 		GuiService.SelectedObject = cell.root
 	end
