@@ -281,9 +281,12 @@ function Window.open(self: Window)
 	end
 	self.isOpen = true
 	self.frame.Visible = true
-	slideTo(self, OPEN_POSITION, SLIDE_IN)
-
-	selectForGamepad()
+	slideTo(self, OPEN_POSITION, SLIDE_IN).Completed:Once(function(state)
+		-- Only things on the screen can be selected.
+		if state == Enum.PlaybackState.Completed then
+			selectForGamepad()
+		end
+	end)
 	ContextActionService:BindActionAtPriority(CLOSE_ACTION, function(_, inputState): Enum.ContextActionResult?
 		if inputState == Enum.UserInputState.Begin then
 			self:close()
