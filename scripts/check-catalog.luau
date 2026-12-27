@@ -1,6 +1,6 @@
 --!strict
 -- Usage: lune run scripts/check-catalog
--- Lists every item the outfits use that is off sale or gone.
+-- Lists every item the outfits use that players can't buy in the game.
 local net = require("@lune/net")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
@@ -9,6 +9,8 @@ local Catalog = require("../src/shared/Catalog")
 
 local DETAILS_URL = "https://catalog.roblox.com/v1/catalog/items/details"
 local MAX_IDS_PER_REQUEST = 100
+-- Creators can also sell an item only on the website or only in games they list.
+local SOLD_IN_EVERY_GAME = { ShopAndAllExperiences = true, ExperiencesDevApiOnly = true }
 
 local outfitsByItem: { [number]: { string } } = {}
 local ids: { number } = {}
@@ -47,20 +49,33 @@ local function fetchDetails(batch: { number }): { any }
 	return serde.decode("json", response.body).data
 end
 
-local onSale: { [number]: boolean } = {}
+local function problemWith(item: any): string?
+	if item.price == nil or item.isOffSale == true then
+		return "off sale"
+	elseif not SOLD_IN_EVERY_GAME[item.saleLocationType] then
+		return "not sold in other games"
+	end
+	return nil
+end
+
+local problems: { [number]: string } = {}
+for _, id in ids do
+	problems[id] = "gone"
+end
 for first = 1, #ids, MAX_IDS_PER_REQUEST do
 	local last = math.min(first + MAX_IDS_PER_REQUEST - 1, #ids)
 	for _, item in fetchDetails(table.move(ids, first, last, 1, {})) do
-		onSale[item.id] = item.price ~= nil and item.isOffSale ~= true
+		problems[item.id] = problemWith(item) :: any
 	end
 end
 
-local problems = 0
+local problemCount = 0
 for _, id in ids do
-	if not onSale[id] then
-		problems += 1
-		print(`off sale: {id} in {table.concat(outfitsByItem[id], ", ")}`)
+	local problem = problems[id]
+	if problem then
+		problemCount += 1
+		print(`{problem}: {id} in {table.concat(outfitsByItem[id], ", ")}`)
 	end
 end
-print(`{#ids} items checked, {problems} off sale`)
-process.exit(if problems == 0 then 0 else 1)
+print(`{#ids} items checked, {problemCount} can't be bought`)
+process.exit(if problemCount == 0 then 0 else 1)
