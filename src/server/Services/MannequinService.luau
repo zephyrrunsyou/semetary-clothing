@@ -6,6 +6,7 @@ local Workspace = game:GetService("Workspace")
 
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Placement = require(script.Parent.Parent.Placement)
+local Retry = require(script.Parent.Parent.Retry)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 
@@ -15,8 +16,8 @@ local PEDESTAL_TAG = "Pedestal"
 local MANNEQUIN_TAG = "Mannequin"
 
 local BUILDS_AT_ONCE = 6
-local BUILD_ATTEMPTS = 3
-local SECONDS_BETWEEN_ATTEMPTS = 2
+-- Outlasts a minute without Roblox's avatar service.
+local BUILD_ATTEMPTS = 6
 
 -- An R6 HumanoidRootPart's centre is this far above the soles.
 local ROOT_HEIGHT = 3
@@ -47,17 +48,9 @@ end
 local function createModel(outfit: Outfit): Model?
 	local description = Instance.new("HumanoidDescription")
 	Wardrobe.dress(description, outfit)
-	for attempt = 1, BUILD_ATTEMPTS do
-		local ok, result = pcall(function()
-			return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R6)
-		end)
-		if ok then
-			return result
-		end
-		warn(`Mannequin {outfit.code}, attempt {attempt}: {result}`)
-		task.wait(SECONDS_BETWEEN_ATTEMPTS * attempt)
-	end
-	return nil
+	return Retry.call(`build the mannequin {outfit.code}`, BUILD_ATTEMPTS, function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R6)
+	end)
 end
 
 local function freeze(model: Model)
