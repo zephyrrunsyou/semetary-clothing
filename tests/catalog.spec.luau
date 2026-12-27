@@ -22,6 +22,13 @@ return {
 		end)
 	end,
 
+	["no code is longer than what a search accepts"] = function()
+		eachOutfit(function(outfit)
+			assert(Catalog.find(string.lower(outfit.code)) == outfit, `{outfit.code} can't be found`)
+		end)
+		assert(Catalog.find(string.rep("A", 1000)) == nil)
+	end,
+
 	["every outfit is built around a tee from the group"] = function()
 		local isTee: { [number]: boolean } = {}
 		for _, id in Items.Tees do

@@ -4,6 +4,8 @@ local Outfits = require("@self/Outfits")
 
 type Outfit = Types.Outfit
 
+local MAX_CODE_LENGTH = 32
+
 local Catalog = {}
 
 Catalog.Outfits = Outfits
@@ -53,7 +55,7 @@ for _, side in { Outfits.Light, Outfits.Dark } do
 end
 
 function Catalog.find(code: string): Outfit?
-	return outfitByCode[Catalog.normalizeCode(code)]
+	return if #code <= MAX_CODE_LENGTH then outfitByCode[Catalog.normalizeCode(code)] else nil
 end
 
 -- nil for items the store doesn't sell.
