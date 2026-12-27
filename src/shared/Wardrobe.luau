@@ -33,6 +33,12 @@ local ACCESSORY_TYPES: { [Types.AccessorySlot]: Enum.AccessoryType } = {
 	Waist = Enum.AccessoryType.Waist,
 }
 
+-- The other types are 3D clothing, which R6 avatars don't show.
+local isShownOnR6: { [Enum.AccessoryType]: boolean } = {}
+for _, accessoryType in ACCESSORY_TYPES do
+	isShownOnR6[accessoryType] = true
+end
+
 local MAX_WORN_PER_SLOT = 4
 
 local Wardrobe = {}
@@ -57,7 +63,7 @@ end
 local function accessoriesOf(description: HumanoidDescription): { AccessoryDescription }
 	local accessories: { AccessoryDescription } = {}
 	for _, child in description:GetChildren() do
-		if child:IsA("AccessoryDescription") then
+		if child:IsA("AccessoryDescription") and isShownOnR6[child.AccessoryType] then
 			table.insert(accessories, child)
 		end
 	end
@@ -77,8 +83,7 @@ function Wardrobe.copyLook(from: HumanoidDescription, to: HumanoidDescription)
 	end
 end
 
--- Hair and layered clothing replace what is worn. Other accessories are added, and the oldest in a full
--- slot makes room.
+-- Hair replaces what is worn. Other accessories are added, and the oldest in a full slot makes room.
 local function addAccessory(description: HumanoidDescription, added: AccessoryDescription)
 	local inSameSlot: { AccessoryDescription } = {}
 	for _, worn in accessoriesOf(description) do
@@ -88,8 +93,8 @@ local function addAccessory(description: HumanoidDescription, added: AccessoryDe
 			table.insert(inSameSlot, worn)
 		end
 	end
-	local replacesAll = added.IsLayered or added.AccessoryType == Enum.AccessoryType.Hair
-	local surplus = if replacesAll then #inSameSlot else #inSameSlot + 1 - MAX_WORN_PER_SLOT
+	local isHair = added.AccessoryType == Enum.AccessoryType.Hair
+	local surplus = if isHair then #inSameSlot else #inSameSlot + 1 - MAX_WORN_PER_SLOT
 	for index = 1, surplus do
 		inSameSlot[index]:Destroy()
 	end
