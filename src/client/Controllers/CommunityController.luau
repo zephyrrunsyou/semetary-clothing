@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local Net = require(ReplicatedStorage.Shared.Net)
 local Notices = require(script.Parent.Parent.Ui.Notices)
 
 local SECONDS_BEFORE_ASKING = 3
@@ -31,6 +32,7 @@ function CommunityController.askToJoin()
 	if not ok then
 		warn(`Couldn't show the community prompt: {status}`)
 	elseif status == Enum.GroupMembershipStatus.Joined then
+		Net.JoinedCommunity:FireServer()
 		Notices.show(`welcome to {Config.GroupName} ig`)
 	end
 end

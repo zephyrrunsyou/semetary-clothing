@@ -8,6 +8,7 @@
 		{ "Name": "ResetAvatar", "ClassName": "RemoteEvent" },
 		{ "Name": "BuyItems", "ClassName": "RemoteEvent" },
 		{ "Name": "PurchaseFinished", "ClassName": "RemoteEvent" },
+		{ "Name": "JoinedCommunity", "ClassName": "RemoteEvent" },
 		{ "Name": "TeleportToOutfit", "ClassName": "RemoteFunction" },
 		{ "Name": "GetBoards", "ClassName": "RemoteFunction" },
 		{ "Name": "SpendersChanged", "ClassName": "RemoteEvent" },
