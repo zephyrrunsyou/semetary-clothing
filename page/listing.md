@@ -13,8 +13,9 @@ semetary. emo & vkei outfit ideas
 ```
 try on emo, vkei, y2k and streetwear outfits in a graveyard, then buy the whole fit without leaving. welcome to semetary. ig
 
-- 50+ fits on the street
+- 50+ fits on the street, and a new fit of the day every day
 - trying on is free. save the look once you own the pieces
+- someone has a better fit than you? walk up to them and shop it
 - every fit has an outfit code. send one to a friend who needs help
 - whatever you buy goes straight to your inventory
 
