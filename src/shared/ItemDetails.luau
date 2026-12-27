@@ -1,6 +1,7 @@
 --!strict
 local AvatarEditorService = game:GetService("AvatarEditorService")
 
+local Price = require("./Price")
 local Types = require("./Types")
 
 type Item = Types.Item
@@ -28,7 +29,7 @@ local function remember(details: any)
 			name = details.Name,
 			creator = details.CreatorName,
 			creatorVerified = details.CreatorHasVerifiedBadge == true,
-			price = if details.IsOffSale then nil else details.Price,
+			price = Price.of(details),
 		},
 		fetchedAt = os.clock(),
 	}
