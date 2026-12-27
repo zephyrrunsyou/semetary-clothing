@@ -1,4 +1,5 @@
 --!strict
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
@@ -7,10 +8,17 @@ local Shape = require("./Shape")
 local Theme = require("./Theme")
 
 local FIELD_OF_VIEW = 30
-local CAMERA_DISTANCE = 13.5
-local LOOK_AT_HEIGHT = 0.4
-local RADIANS_PER_SECOND = 0.5
+local CAMERA_OFFSET = Vector3.new(0, 0.6, -14.7)
+-- The middle of an R6 avatar with hair, from its HumanoidRootPart.
+local FOCUS = Vector3.new(0, -0.25, 0)
+local LIGHT_DIRECTION = Vector3.new(-0.5, -0.6, 1)
+
+local SWAY_RADIANS = math.rad(32)
+local SWAY_SECONDS = 9
 local RADIANS_PER_PIXEL = 0.012
+
+-- A new look's parts can replicate a few frames after the event that announces it.
+local SETTLE_SECONDS = 0.15
 
 local AvatarPreview = {}
 AvatarPreview.__index = AvatarPreview
@@ -19,19 +27,23 @@ type Fields = {
 	frame: ViewportFrame,
 	camera: Camera,
 	world: WorldModel,
-	focus: Vector3,
-	angle: number,
-	isDragging: boolean,
+	-- How far the player has turned the avatar.
+	heading: number,
+	swayedSeconds: number,
+	-- Where the pointer that is turning the avatar was last seen.
+	dragX: number?,
+	-- Lives while something is shown.
+	connections: { RBXScriptConnection },
 	-- Bumped by every change so a slow load can tell that it is outdated.
 	version: number,
 }
 export type AvatarPreview = typeof(setmetatable({} :: Fields, AvatarPreview))
 
 local function aimCamera(self: AvatarPreview)
-	local rotation = CFrame.Angles(0, self.angle, 0)
-	local eye = self.focus + rotation:VectorToWorldSpace(Vector3.new(0, 0.6, -CAMERA_DISTANCE))
-	self.camera.CFrame = CFrame.lookAt(eye, self.focus)
-	self.frame.LightDirection = rotation:VectorToWorldSpace(Vector3.new(-0.4, -0.6, 1))
+	local sway = SWAY_RADIANS * math.sin(2 * math.pi * self.swayedSeconds / SWAY_SECONDS)
+	local rotation = CFrame.Angles(0, self.heading + sway, 0)
+	self.camera.CFrame = CFrame.lookAt(FOCUS + rotation * CAMERA_OFFSET, FOCUS)
+	self.frame.LightDirection = rotation * LIGHT_DIRECTION
 end
 
 local function connectDragging(self: AvatarPreview)
@@ -40,17 +52,20 @@ local function connectDragging(self: AvatarPreview)
 			input.UserInputType == Enum.UserInputType.MouseButton1
 			or input.UserInputType == Enum.UserInputType.Touch
 		then
-			self.isDragging = true
-			input:GetPropertyChangedSignal("UserInputState"):Connect(function()
-				if input.UserInputState == Enum.UserInputState.End then
-					self.isDragging = false
+			self.dragX = input.Position.X
+			local released: RBXScriptConnection
+			released = input:GetPropertyChangedSignal("UserInputState"):Connect(function()
+				if input.UserInputState ~= Enum.UserInputState.Change then
+					self.dragX = nil
+					released:Disconnect()
 				end
 			end)
 		end
 	end)
 	self.frame.InputChanged:Connect(function(input)
-		if self.isDragging then
-			self.angle += input.Delta.X * RADIANS_PER_PIXEL
+		if self.dragX then
+			self.heading -= (input.Position.X - self.dragX) * RADIANS_PER_PIXEL
+			self.dragX = input.Position.X
 			aimCamera(self)
 		end
 	end)
@@ -62,11 +77,11 @@ function AvatarPreview.new(properties: { [string]: any }): AvatarPreview
 	local frame: any = New("ViewportFrame", {
 		Name = "AvatarPreview",
 		Active = true,
-		Ambient = Color3.fromRGB(215, 215, 220),
+		Ambient = Color3.fromRGB(150, 150, 155),
 		BackgroundColor3 = Theme.Color.Cell,
 		BackgroundTransparency = 0.45,
 		CurrentCamera = camera,
-		LightColor = Color3.fromRGB(255, 255, 255),
+		LightColor = Color3.fromRGB(190, 190, 190),
 	}, { camera, world, Shape.corner(10) })
 	for property, value in properties do
 		frame[property] = value
@@ -77,31 +92,56 @@ function AvatarPreview.new(properties: { [string]: any }): AvatarPreview
 			frame = frame,
 			camera = camera,
 			world = world,
-			focus = Vector3.zero,
-			angle = 0,
-			isDragging = false,
+			heading = 0,
+			swayedSeconds = 0,
+			dragX = nil,
+			connections = {},
 			version = 0,
 		} :: Fields,
 		AvatarPreview
 	)
 	connectDragging(self)
-
-	RunService.PreRender:Connect(function(deltaTime)
-		if not self.isDragging and frame.Visible and self.world:FindFirstChildOfClass("Model") then
-			self.angle += deltaTime * RADIANS_PER_SECOND
-			aimCamera(self)
-		end
-	end)
 	return self
 end
 
 function AvatarPreview.clear(self: AvatarPreview)
 	self.version += 1
+	for _, connection in self.connections do
+		connection:Disconnect()
+	end
+	table.clear(self.connections)
 	self.world:ClearAllChildren()
 end
 
--- Scripts under PlayerGui run, so an avatar's own Animate script would pose the preview.
-local function removeBehaviour(model: Model)
+local function restart(self: AvatarPreview)
+	self:clear()
+	self.heading = 0
+	self.swayedSeconds = 0
+	aimCamera(self)
+	table.insert(
+		self.connections,
+		RunService.PreRender:Connect(function(deltaTime)
+			if not self.dragX and not GuiService.ReducedMotionEnabled then
+				self.swayedSeconds += deltaTime
+				aimCamera(self)
+			end
+		end)
+	)
+end
+
+local function copyOf(model: Model): Model
+	local wasArchivable = model.Archivable
+	model.Archivable = true
+	local copy = model:Clone()
+	model.Archivable = wasArchivable
+	return copy
+end
+
+-- Scripts under PlayerGui run and tags are watched all over the game, so a copy keeps neither.
+local function makeInert(model: Model)
+	for _, tag in model:GetTags() do
+		model:RemoveTag(tag)
+	end
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("LuaSourceContainer") or descendant:IsA("ProximityPrompt") or descendant:IsA("Highlight") then
 			descendant:Destroy()
@@ -115,33 +155,27 @@ local function removeBehaviour(model: Model)
 end
 
 local function present(self: AvatarPreview, model: Model)
-	removeBehaviour(model)
 	local root = model:FindFirstChild("HumanoidRootPart") :: BasePart?
 	if not root then
 		model:Destroy()
 		return
 	end
+	makeInert(model)
 	root.Anchored = true
-	model:PivotTo(CFrame.new(-root.Position) * model:GetPivot())
-	self.focus = Vector3.new(0, LOOK_AT_HEIGHT, 0)
-	self.angle = math.atan2(-root.CFrame.LookVector.X, -root.CFrame.LookVector.Z)
+	model:PivotTo(root.CFrame:Inverse() * model:GetPivot())
+	self.world:ClearAllChildren()
 	model.Parent = self.world
-	aimCamera(self)
 end
 
 -- Shows a copy of a character or mannequin that is already in the world.
 function AvatarPreview.showCopyOf(self: AvatarPreview, model: Model)
-	self:clear()
-	local wasArchivable = model.Archivable
-	model.Archivable = true
-	local copy = model:Clone()
-	model.Archivable = wasArchivable
-	present(self, copy)
+	restart(self)
+	present(self, copyOf(model))
 end
 
--- Yields while the avatar loads.
+-- Shows a mannequin in `description`, without a face like the ones on the street. Yields while it loads.
 function AvatarPreview.showDescription(self: AvatarPreview, description: HumanoidDescription)
-	self:clear()
+	restart(self)
 	local version = self.version
 	local ok, model = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(description, Enum.HumanoidRigType.R6)
@@ -154,7 +188,72 @@ function AvatarPreview.showDescription(self: AvatarPreview, description: Humanoi
 		model:Destroy()
 		return
 	end
+	local face = model:FindFirstChild("face", true)
+	if face then
+		face:Destroy()
+	end
 	present(self, model)
+end
+
+-- Calling GetAppliedDescription on a client before a new character's description has replicated leaves an
+-- empty one in the Humanoid that hides the real one from then on. The newest instance is always right.
+local function descriptionOf(humanoid: Humanoid): HumanoidDescription?
+	local newest: HumanoidDescription? = nil
+	for _, child in humanoid:GetChildren() do
+		if child:IsA("HumanoidDescription") then
+			newest = child
+		end
+	end
+	return newest
+end
+
+-- Shows what `player` wears and keeps up with changes and respawns. `onLook` runs with every look.
+function AvatarPreview.follow(
+	self: AvatarPreview,
+	player: Player,
+	onLook: (description: HumanoidDescription, rigType: Enum.HumanoidRigType) -> ()
+)
+	restart(self)
+	local version = self.version
+	local watched: Humanoid? = nil
+
+	local function show(character: Model)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local description = if humanoid then descriptionOf(humanoid) else nil
+		if humanoid and description and self.version == version and player.Character == character then
+			present(self, copyOf(character))
+			task.spawn(onLook, description:Clone(), humanoid.RigType)
+		end
+	end
+	local function showSettled(character: Model)
+		task.wait(SETTLE_SECONDS)
+		show(character)
+	end
+	local function watch(character: Model)
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid ~= watched then
+			watched = humanoid
+			table.insert(
+				self.connections,
+				humanoid.ApplyDescriptionFinished:Connect(function()
+					showSettled(character)
+				end)
+			)
+		end
+	end
+
+	table.insert(
+		self.connections,
+		player.CharacterAppearanceLoaded:Connect(function(character)
+			watch(character)
+			showSettled(character)
+		end)
+	)
+	local character = player.Character
+	if character then
+		watch(character)
+		show(character)
+	end
 end
 
 return AvatarPreview
