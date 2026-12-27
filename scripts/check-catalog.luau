@@ -10,7 +10,7 @@ local Catalog = require("../src/shared/Catalog")
 local DETAILS_URL = "https://catalog.roblox.com/v1/catalog/items/details"
 local MAX_IDS_PER_REQUEST = 100
 -- Creators can also sell an item only on the website or only in games they list.
-local SOLD_IN_EVERY_GAME = { ShopAndAllExperiences = true, ExperiencesDevApiOnly = true }
+local SOLD_IN_EVERY_GAME = "ShopAndAllExperiences"
 
 local outfitsByItem: { [number]: { string } } = {}
 local ids: { number } = {}
@@ -52,7 +52,7 @@ end
 local function problemWith(item: any): string?
 	if item.price == nil or item.isOffSale == true then
 		return "off sale"
-	elseif not SOLD_IN_EVERY_GAME[item.saleLocationType] then
+	elseif item.saleLocationType ~= SOLD_IN_EVERY_GAME then
 		return "not sold in other games"
 	end
 	return nil
