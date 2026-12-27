@@ -12,7 +12,7 @@ A Roblox homestore for the [semetary.](https://www.roblox.com/communities/612199
 - **Boards** behind the spawn show who spent the most and what people are buying right now, on every server.
 - **Posters** advertise the community's tees and invite players to join it.
 - The **Actions** menu also has sprint, freeze pose, photo mode, hiding other players, avatar reset, invites and the next song.
-- **Members** of the community have its name in front of theirs in the chat.
+- **Members** of the community have its name in front of theirs in the chat. Roblox ends such tags in [May 2027](https://create.roblox.com/docs/chat/platform-integrated-chat).
 
 ## Open it
 
