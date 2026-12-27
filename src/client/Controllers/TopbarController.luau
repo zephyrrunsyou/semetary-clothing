@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local BrowseController = require(script.Parent.BrowseController)
+local ChatController = require(script.Parent.ChatController)
 local CommunityController = require(script.Parent.CommunityController)
 local CrowdController = require(script.Parent.CrowdController)
 local Icon = require(script.Parent.Parent.Ui.Icon)
@@ -198,6 +199,12 @@ local function createChip(look: Look, onActivated: () -> (), properties: { [stri
 	return chip
 end
 
+-- Roblox draws its chat over everything in the game. It would cover the menu, which opens in the same corner, and
+-- the top of a window.
+local function updateChat()
+	ChatController.setVisible(not isMenuOpen and not Window.isAnyOpen())
+end
+
 local function setMenuOpen(isOpen: boolean)
 	if isMenuOpen == isOpen then
 		return
@@ -205,6 +212,7 @@ local function setMenuOpen(isOpen: boolean)
 	isMenuOpen = isOpen
 	actionsChip.isHeld = isOpen
 	updateHighlight(actionsChip)
+	updateChat()
 
 	menu.Visible = true
 	local height = if isOpen then menuHeight else 0
@@ -389,6 +397,7 @@ function TopbarController.start()
 		if isWindowOpen then
 			setMenuOpen(false)
 		end
+		updateChat()
 	end)
 end
 
