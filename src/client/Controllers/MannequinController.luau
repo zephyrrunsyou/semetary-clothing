@@ -1,6 +1,6 @@
 --!strict
-local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
+local Workspace = game:GetService("Workspace")
 
 local New = require(script.Parent.Parent.Ui.New)
 local Theme = require(script.Parent.Parent.Ui.Theme)
@@ -16,7 +16,8 @@ local highlight: Highlight = New("Highlight", {
 	FillTransparency = 1,
 	OutlineColor = Theme.Color.Text,
 	OutlineTransparency = 0,
-	Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
+	-- PlayerGui would lose it on the next respawn.
+	Parent = Workspace,
 })
 
 local MannequinController = {}
