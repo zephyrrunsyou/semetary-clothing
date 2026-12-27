@@ -4,12 +4,15 @@ A Roblox homestore for the [semetary.](https://www.roblox.com/communities/612199
 
 ![semetary.](page/thumbnails/1-semetary.png)
 
-- **Mannequins** line a graveyard street, white fits on the left and black ones on the right. Hold E next to one (or tap its prompt) to see every piece, try it all on, or buy it in one prompt.
+- **Mannequins** line a graveyard street, white fits on the left and black ones on the right. Hold E next to one (or tap its prompt) to see every piece, try it all on, or buy it in one prompt. Pieces you already own aren't charged again.
+- **All Fits** shows every outfit on one screen, with the fit of the day first. **Random Fit** picks one for you.
 - **Outfit codes** take you straight to a mannequin. Its code is on the prompt.
-- **Currently Wearing** lists what you have on, with prices. **Save To Roblox** keeps the look as an outfit or as your avatar, once you own the pieces.
+- **Other players' fits** can be tried on and bought too. Hold F next to someone (or tap their prompt).
+- **Currently Wearing** lists what you have on, with prices, and takes pieces off. **Save To Roblox** keeps the look as an outfit or as your avatar, once you own the pieces.
 - **Boards** behind the spawn show who spent the most and what people are buying right now, on every server.
 - **Posters** advertise the community's tees and invite players to join it.
-- The **Actions** menu has sprint, freeze pose, avatar reset, invites and the next song.
+- The **Actions** menu also has sprint, freeze pose, photo mode, hiding other players, avatar reset, invites and the next song.
+- **Members** of the community have its name in front of theirs in the chat.
 
 ## Open it
 
@@ -32,6 +35,16 @@ The files are the source of truth. Changes made in Studio are lost with the next
 4. Release it with **File > Publish > Continue**: until then only the community's developers can join. The community owner must have passed Roblox's age check. [Who can play](page/listing.md#who-can-play) explains how to open the game to everyone.
 
 The spending board keeps its numbers in the ordered data store `RobuxSpent`, which you can also register as a [Roblox leaderboard](https://create.roblox.com/docs/players/leaderboards). It counts list prices, so someone with a Roblox Plus discount paid a little less than it says. Studio uses a store of its own, `RobuxSpentStudio`, because nothing bought there is paid for.
+
+## See what sells
+
+Once the game is released, **Analytics > Explore** in the Creator Dashboard has three events of its own, up to a day behind:
+
+| Event | Counts | Broken down by |
+|---|---|---|
+| `OutfitTried` | outfits tried on | outfit code |
+| `OutfitVisited` | trips to a mannequin by outfit code or Random Fit | outfit code |
+| `ItemSold` | items sold; the sum is the Robux paid | item name |
 
 ## Add an outfit
 
