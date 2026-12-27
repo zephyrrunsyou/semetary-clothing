@@ -29,8 +29,7 @@ function CommunityService.start()
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
 	end
-	-- The client's word is enough for a chat tag. Asking Roblox again wouldn't help: servers keep the first answer
-	-- until the player leaves.
+	-- The client's word is enough for a chat tag. Right after someone joins, a server can still get the old answer.
 	Net.JoinedCommunity.OnServerEvent:Connect(markAsMember)
 end
 
