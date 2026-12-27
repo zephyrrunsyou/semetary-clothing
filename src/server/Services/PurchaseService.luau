@@ -11,6 +11,7 @@ local LiveFeedService = require(script.Parent.LiveFeedService)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(script.Parent.Parent.RateLimiter)
 local SpendService = require(script.Parent.SpendService)
+local Stats = require(script.Parent.Parent.Stats)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 local WardrobeService = require(script.Parent.WardrobeService)
 
@@ -65,6 +66,7 @@ local function recordSale(player: Player, assetId: number)
 		return
 	end
 	SpendService.record(player, item.price)
+	Stats.log(player, "ItemSold", item.name, item.price)
 	task.spawn(LiveFeedService.announce, {
 		userId = player.UserId,
 		name = player.Name,

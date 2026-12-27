@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Catalog = require(ReplicatedStorage.Shared.Catalog)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(script.Parent.Parent.RateLimiter)
+local Stats = require(script.Parent.Parent.Stats)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 
 local GONE_NOTICE = "too late. that fit is gone"
@@ -76,6 +77,7 @@ local function onTryOutfit(player: Player, code: unknown)
 	end
 	local outfit = Catalog.find(code)
 	if outfit then
+		Stats.log(player, "OutfitTried", outfit.code)
 		change(player, function(description)
 			Wardrobe.dress(description, outfit)
 		end)

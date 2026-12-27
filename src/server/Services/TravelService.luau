@@ -6,6 +6,7 @@ local MannequinService = require(script.Parent.MannequinService)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Placement = require(script.Parent.Parent.Placement)
 local RateLimiter = require(script.Parent.Parent.RateLimiter)
+local Stats = require(script.Parent.Parent.Stats)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local STREAM_TIMEOUT_SECONDS = 4
@@ -26,7 +27,7 @@ local function onTeleportToOutfit(player: Player, code: unknown): Types.Teleport
 	end
 	local outfit = if typeof(code) == "string" then Catalog.find(code) else nil
 	local destination = if outfit then MannequinService.visitorCFrame(outfit.code) else nil
-	if not destination then
+	if not outfit or not destination then
 		return "UnknownCode"
 	end
 
@@ -39,6 +40,7 @@ local function onTeleportToOutfit(player: Player, code: unknown): Types.Teleport
 		return "NoCharacter"
 	end
 	Placement.moveRootTo(character, destination)
+	Stats.log(player, "OutfitVisited", outfit.code)
 	return "Arrived"
 end
 
