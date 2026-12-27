@@ -3,6 +3,8 @@
 	"Children": [
 		{ "Name": "TryOutfit", "ClassName": "RemoteEvent" },
 		{ "Name": "TryItem", "ClassName": "RemoteEvent" },
+		{ "Name": "TakeOff", "ClassName": "RemoteEvent" },
+		{ "Name": "CopyLook", "ClassName": "RemoteEvent" },
 		{ "Name": "ResetAvatar", "ClassName": "RemoteEvent" },
 		{ "Name": "BuyItems", "ClassName": "RemoteEvent" },
 		{ "Name": "PurchaseFinished", "ClassName": "RemoteEvent" },

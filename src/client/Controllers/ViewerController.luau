@@ -33,34 +33,50 @@ local TRY_ON_COOLDOWN: Button.Cooldown = { label = "Trying...", seconds = 1 }
 
 local ViewerController = {}
 
--- nil while the window shows what the player wears.
+-- What the window shows: a mannequin's outfit, another player's look, or with neither what the player wears.
 local shownOutfit: Types.Outfit? = nil
+local shownPlayer: Player? = nil
 local onSaleIds: { number } = {}
--- What the player asked to buy but hasn't been offered yet.
+-- What the player asked to buy but hasn't been offered yet, and the other player it was seen on, if any.
 local unofferedIds: { number } = {}
+local seenOn: Player? = nil
 
 local function offerNextCart()
 	local cart = table.move(unofferedIds, 1, Config.MaxCartSize, 1, {})
 	unofferedIds = table.move(unofferedIds, Config.MaxCartSize + 1, #unofferedIds, 1, {})
 	if #cart > 0 then
-		Net.BuyItems:FireServer(cart)
+		Net.BuyItems:FireServer(cart, seenOn)
 	end
 end
 
 local function buy(assetIds: { number })
 	unofferedIds = assetIds
+	seenOn = shownPlayer
 	offerNextCart()
 end
 
-local function tryItem(assetId: number)
-	Net.TryItem:FireServer(assetId)
-end
+local TRY: ItemGrid.PieceAction = {
+	label = "Try",
+	style = "Try",
+	cooldown = { label = "Trying...", seconds = 1 },
+	run = function(assetId)
+		Net.TryItem:FireServer(assetId, shownPlayer)
+	end,
+}
+local TAKE_OFF: ItemGrid.PieceAction = {
+	label = "Take Off",
+	style = "Ink",
+	cooldown = { label = "Removing...", seconds = 1 },
+	run = function(assetId)
+		Net.TakeOff:FireServer(assetId)
+	end,
+}
 
 local window = Window.new("Outfit Viewer", SIZE, COMPACT_SIZE)
 local preview = AvatarPreview.new({ Parent = window.body })
 local grid = ItemGrid.new(function(assetId)
 	buy({ assetId })
-end, tryItem, { Parent = window.body })
+end, { Parent = window.body })
 
 local footerLine: Frame = New("Frame", {
 	Name = "FooterLine",
@@ -87,8 +103,10 @@ local totalLabel: TextLabel = New("TextLabel", {
 local tryOnButton = Button.new("Try On", "White", function()
 	if shownOutfit then
 		Net.TryOutfit:FireServer(shownOutfit.code)
-		window:close()
+	elseif shownPlayer then
+		Net.CopyLook:FireServer(shownPlayer)
 	end
+	window:close()
 end, { LayoutOrder = 2, TextSize = 28 }, TRY_ON_COOLDOWN)
 local buyAllButton = Button.new("Buy All", "White", function()
 	buy(onSaleIds)
@@ -145,17 +163,37 @@ local function setOffer(total: string, assetIds: { number })
 	buyAllButton.Interactable = #assetIds > 0
 end
 
-local function showItems(assetIds: { number })
-	setOffer("Loading...", {})
-	local offer = grid:show(assetIds)
-	if not offer then
-		return
-	end
+local function totalOf(offer: ItemGrid.Offer): string
 	if #offer.assetIds > 0 then
-		setOffer(Format.robux(offer.total), offer.assetIds)
-	else
-		setOffer(if offer.isComplete then "Off-Sale" else "Unavailable", {})
+		return Format.robux(offer.total)
+	elseif offer.shownCount == 0 then
+		return "Nothing"
+	elseif offer.ownedCount == offer.shownCount then
+		return "All Owned"
 	end
+	return if offer.unknownCount > 0 then "Unavailable" else "Off-Sale"
+end
+
+local function showItems(pieceIds: { number }, bodyIds: { number })
+	setOffer("Loading...", {})
+	grid:show(pieceIds, bodyIds)
+end
+
+-- Leaves the window empty for what is to be shown next.
+local function reset(outfit: Types.Outfit?, player: Player?)
+	shownOutfit = outfit
+	shownPlayer = player
+	local isOwnLook = not outfit and not player
+	tryOnButton.Visible = not isOwnLook
+	grid.pieceAction = if isOwnLook then TAKE_OFF else TRY
+	grid:clear()
+	setOffer("Loading...", {})
+end
+
+local function followLook(player: Player)
+	preview:follow(player, function(description)
+		showItems(Wardrobe.pieceIds(description), Wardrobe.bodyIds(description))
+	end)
 end
 
 local function showMannequin(outfit: Types.Outfit)
@@ -176,28 +214,31 @@ function ViewerController.viewOutfit(code: string)
 		Notices.show("no outfit has that code. unlucky")
 		return
 	end
-	shownOutfit = outfit
+	reset(outfit, nil)
 	window:setTitle("Outfit Viewer", outfit.code)
-	tryOnButton.Visible = true
-	grid.onTry = tryItem
 	task.spawn(showMannequin, outfit)
-	task.spawn(showItems, Catalog.itemIds(outfit))
+	task.spawn(showItems, Catalog.itemIds(outfit), {})
+	window:open()
+end
+
+-- What is shown stays when `player` leaves.
+function ViewerController.viewPlayer(player: Player)
+	reset(nil, player)
+	window:setTitle("Outfit Viewer", player.DisplayName)
+	followLook(player)
 	window:open()
 end
 
 function ViewerController.viewWorn()
-	shownOutfit = nil
+	reset(nil, nil)
 	window:setTitle("Currently Wearing")
-	tryOnButton.Visible = false
-	grid.onTry = nil
-	grid:clear()
-	setOffer("Loading...", {})
-	preview:follow(Players.LocalPlayer, function(description)
-		showItems(Wardrobe.assetIds(description))
-	end)
+	followLook(Players.LocalPlayer)
 	window:open()
 end
 
+grid.onOffer = function(offer)
+	setOffer(totalOf(offer), offer.assetIds)
+end
 arrange(window.isCompact)
 window.onCompactChanged = arrange
 window.onHidden = function()

@@ -12,6 +12,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(script.Parent.Parent.RateLimiter)
 local SpendService = require(script.Parent.SpendService)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
+local WardrobeService = require(script.Parent.WardrobeService)
 
 type Customer = {
 	-- Whether they own an item. Missing when Roblox couldn't tell; a sale turns it from false to true.
@@ -34,10 +35,16 @@ local customers: { [Player]: Customer } = {}
 local mayBuy = RateLimiter.new(4, 1.5)
 local mayReport = RateLimiter.new(4, 1.5)
 
-local function wornIds(player: Player): { number }
-	local character = player.Character
-	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
-	return if humanoid then Wardrobe.assetIds(humanoid:GetAppliedDescription()) else {}
+local function wornIds(wearer: unknown): { number }
+	local look = WardrobeService.lookOf(wearer)
+	if not look then
+		return {}
+	end
+	local ids = Wardrobe.pieceIds(look)
+	for _, id in Wardrobe.bodyIds(look) do
+		table.insert(ids, id)
+	end
+	return ids
 end
 
 local function askIfOwned(player: Player, assetId: number): boolean?
@@ -107,16 +114,18 @@ local function openPrompt(player: Player, assetIds: { number })
 	end
 end
 
-local function onBuyItems(player: Player, requested: unknown)
+-- Sells what is in the catalog and what `wearer` has on, which is the player themselves when it is nil.
+local function onBuyItems(player: Player, requested: unknown, wearer: unknown)
 	local customer = customers[player]
 	if not customer or not mayBuy(player) then
 		return
 	end
-	local worn = wornIds(player)
+	local worn = wornIds(if wearer == nil then player else wearer)
 	local assetIds = Cart.read(requested, Config.MaxCartSize, function(id)
 		return Catalog.slotOf(id) ~= nil or table.find(worn, id) ~= nil
 	end)
 	if not assetIds then
+		Net.Notice:FireClient(player, "too late. that fit is gone")
 		return
 	end
 

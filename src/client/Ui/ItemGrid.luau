@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Format = require(ReplicatedStorage.Shared.Format)
 local ItemDetails = require(ReplicatedStorage.Shared.ItemDetails)
+local Ownership = require(script.Parent.Parent.Ownership)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local Button = require("./Button")
@@ -20,7 +21,6 @@ local PICTURE_SHADE = ColorSequence.new(Color3.fromRGB(54, 54, 57), Color3.fromR
 local DIMMED_TRANSPARENCY = 0.65
 
 local PURCHASE_COOLDOWN: Button.Cooldown = { label = "Opening...", seconds = 1.5 }
-local TRY_COOLDOWN: Button.Cooldown = { label = "Trying...", seconds = 1 }
 
 local VERIFIED_BADGE = `<font color="#2E86FF">{utf8.char(0xE000)}</font>`
 local RICH_TEXT_ESCAPES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" }
@@ -28,12 +28,20 @@ local RICH_TEXT_ESCAPES = { ["&"] = "&amp;", ["<"] = "&lt;", [">"] = "&gt;" }
 local ItemGrid = {}
 ItemGrid.__index = ItemGrid
 
+-- The button below Purchase on clothing and accessories.
+export type PieceAction = {
+	label: string,
+	style: Button.Style,
+	cooldown: Button.Cooldown,
+	run: (assetId: number) -> (),
+}
+
 type Cell = {
 	assetId: number,
 	root: TextButton,
 	thumbnail: ImageLabel,
 	overlay: Frame,
-	-- Purchase, then Try when the grid offers it.
+	-- Purchase, then the piece action on clothing and accessories.
 	actions: { TextButton },
 	creator: TextLabel,
 	name: TextLabel,
@@ -42,24 +50,29 @@ type Cell = {
 type Fields = {
 	frame: ScrollingFrame,
 	onPurchase: (assetId: number) -> (),
-	-- Without it the cells only offer Purchase.
-	onTry: ((assetId: number) -> ())?,
-	-- Of the buttons in cells that are still to be shown.
+	-- Runs once prices are known, and again when an item turns out to be owned.
+	onOffer: ((offer: Offer) -> ())?,
+	-- For cells that are still to be shown, like the height of their buttons.
+	pieceAction: PieceAction?,
 	buttonHeight: number,
 	buttonsAbove: { GuiButton },
 	buttonsBelow: { GuiButton },
 	cells: { Cell },
+	-- nil while the details of what is shown load.
+	items: { [number]: Types.Item }?,
 	active: Cell?,
 	version: number,
 }
 export type ItemGrid = typeof(setmetatable({} :: Fields, ItemGrid))
 
 export type Offer = {
-	-- What can be bought, in the order it is shown.
+	-- What the player can still buy, in the order it is shown.
 	assetIds: { number },
 	total: number,
-	-- False when Roblox said nothing about some of the items.
-	isComplete: boolean,
+	-- Counts of the items shown: all of them, those the player owns, and those Roblox said nothing about.
+	shownCount: number,
+	ownedCount: number,
+	unknownCount: number,
 }
 
 local function availableAction(cell: Cell): TextButton?
@@ -112,11 +125,61 @@ local function cellAround(self: ItemGrid, object: Instance?): Cell?
 	return nil
 end
 
-function ItemGrid.new(
-	onPurchase: (assetId: number) -> (),
-	onTry: ((assetId: number) -> ())?,
-	properties: { [string]: any }
-): ItemGrid
+local function priceLine(item: Types.Item?, isOwned: boolean): (string, Color3)
+	if isOwned then
+		return "Owned", Theme.Color.Muted
+	elseif not item then
+		return "Unavailable", Theme.Color.Muted
+	elseif not item.price then
+		return "Off-Sale", Theme.Color.Muted
+	elseif item.price == 0 then
+		return "Free", Theme.Color.Robux
+	end
+	return Format.robux(item.price), Theme.Color.Robux
+end
+
+local function describe(cell: Cell, item: Types.Item?, isOwned: boolean)
+	if item then
+		local creator = string.gsub(item.creator, "[&<>]", RICH_TEXT_ESCAPES)
+		cell.creator.Text = `By: @{creator}{if item.creatorVerified then ` {VERIFIED_BADGE}` else ""}`
+		cell.name.Text = item.name
+	end
+	cell.price.Text, cell.price.TextColor3 = priceLine(item, isOwned)
+
+	local purchase = cell.actions[1]
+	local canBuy = not isOwned and (not item or item.price ~= nil)
+	if not canBuy and GuiService.SelectedObject == purchase then
+		GuiService.SelectedObject = cell.root
+	end
+	purchase.Visible = canBuy
+end
+
+local function refresh(self: ItemGrid)
+	local items = self.items
+	if not items then
+		return
+	end
+	local offer: Offer = { assetIds = {}, total = 0, shownCount = #self.cells, ownedCount = 0, unknownCount = 0 }
+	for _, cell in self.cells do
+		local item = items[cell.assetId]
+		local isOwned = Ownership.isOwned(cell.assetId)
+		describe(cell, item, isOwned)
+		if isOwned then
+			offer.ownedCount += 1
+		elseif not item then
+			offer.unknownCount += 1
+		elseif item.price then
+			table.insert(offer.assetIds, item.id)
+			offer.total += item.price
+		end
+	end
+	activate(self, self.active)
+	if self.onOffer then
+		self.onOffer(offer)
+	end
+end
+
+function ItemGrid.new(onPurchase: (assetId: number) -> (), properties: { [string]: any }): ItemGrid
 	local frame: any = New("ScrollingFrame", {
 		Name = "Items",
 		BackgroundTransparency = 1,
@@ -144,11 +207,13 @@ function ItemGrid.new(
 		{
 			frame = frame,
 			onPurchase = onPurchase,
-			onTry = onTry,
+			onOffer = nil,
+			pieceAction = nil,
 			buttonHeight = 61,
 			buttonsAbove = {},
 			buttonsBelow = {},
 			cells = {},
+			items = nil,
 			active = nil,
 			version = 0,
 		} :: Fields,
@@ -163,6 +228,9 @@ function ItemGrid.new(
 				setActionsSelectable(cell, false)
 			end
 		end
+	end)
+	Ownership.Changed:Connect(function()
+		refresh(self)
 	end)
 	return self
 end
@@ -245,7 +313,7 @@ local function connectReveal(self: ItemGrid, cell: Cell)
 	end)
 end
 
-local function createActions(self: ItemGrid, assetId: number): { TextButton }
+local function createActions(self: ItemGrid, assetId: number, pieceAction: PieceAction?): { TextButton }
 	local properties = {
 		-- A darkened Purchase would look like Try.
 		AutoButtonColor = false,
@@ -257,13 +325,12 @@ local function createActions(self: ItemGrid, assetId: number): { TextButton }
 			self.onPurchase(assetId)
 		end, properties, PURCHASE_COOLDOWN),
 	}
-	local onTry = self.onTry
-	if onTry then
+	if pieceAction then
 		table.insert(
 			actions,
-			Button.new("Try", "Try", function()
-				onTry(assetId)
-			end, properties, TRY_COOLDOWN)
+			Button.new(pieceAction.label, pieceAction.style, function()
+				pieceAction.run(assetId)
+			end, properties, pieceAction.cooldown)
 		)
 	end
 	for order, action in actions do
@@ -272,8 +339,8 @@ local function createActions(self: ItemGrid, assetId: number): { TextButton }
 	return actions
 end
 
-local function createCell(self: ItemGrid, assetId: number, order: number): Cell
-	local actions = createActions(self, assetId)
+local function createCell(self: ItemGrid, assetId: number, pieceAction: PieceAction?): Cell
+	local actions = createActions(self, assetId, pieceAction)
 	local overlay = createOverlay(actions)
 	local thumbnail: ImageLabel = New("ImageLabel", {
 		Name = "Thumbnail",
@@ -302,7 +369,6 @@ local function createCell(self: ItemGrid, assetId: number, order: number): Cell
 	local root: TextButton = New("TextButton", {
 		Name = tostring(assetId),
 		BackgroundTransparency = 1,
-		LayoutOrder = order,
 		Parent = self.frame,
 		Text = "",
 	}, { createPicture(thumbnail, overlay), creator, name, price })
@@ -321,30 +387,49 @@ local function createCell(self: ItemGrid, assetId: number, order: number): Cell
 	return cell
 end
 
-local function describe(self: ItemGrid, cell: Cell, item: Types.Item?)
-	if not item then
-		cell.price.Text = "Unavailable"
-		return
+local function cellOf(self: ItemGrid, assetId: number): Cell?
+	for _, cell in self.cells do
+		if cell.assetId == assetId then
+			return cell
+		end
 	end
-	local creator = string.gsub(item.creator, "[&<>]", RICH_TEXT_ESCAPES)
-	cell.creator.Text = `By: @{creator}{if item.creatorVerified then ` {VERIFIED_BADGE}` else ""}`
-	cell.name.Text = item.name
-	if item.price then
-		cell.price.Text = if item.price > 0 then Format.robux(item.price) else "Free"
-		cell.price.TextColor3 = Theme.Color.Robux
-		return
+	return nil
+end
+
+-- A gamepad on a cell that isn't among the new ones goes to the cell that takes its place.
+local function replaceCells(self: ItemGrid, cells: { Cell })
+	local before = self.cells
+	local selected = cellAround(self, GuiService.SelectedObject)
+	local focus: Cell? = cells[1]
+	if selected then
+		local place = table.find(before, selected) :: number
+		focus = if table.find(cells, selected) then selected else cells[math.min(place, #cells)]
 	end
-	cell.price.Text = "Off-Sale"
-	local purchase = cell.actions[1]
-	if GuiService.SelectedObject == purchase then
-		GuiService.SelectedObject = cell.root
+
+	self.cells = cells
+	for order, cell in cells do
+		cell.root.LayoutOrder = order
 	end
-	purchase.Visible = false
-	activate(self, self.active)
+	local rows = math.ceil(#cells / COLUMNS)
+	self.frame.CanvasSize = UDim2.fromOffset(0, TOP_PADDING + rows * (CELL_SIZE.Y + CELL_GAP))
+	leadNeighboursTo(self, focus)
+	if selected and selected ~= focus then
+		GuiService.SelectedObject = (if focus then focus.root else nil) :: any
+	end
+
+	for _, cell in before do
+		if not table.find(cells, cell) then
+			if self.active == cell then
+				self.active = nil
+			end
+			cell.root:Destroy()
+		end
+	end
 end
 
 function ItemGrid.clear(self: ItemGrid)
 	self.version += 1
+	self.items = nil
 	self.active = nil
 	leadNeighboursTo(self, nil)
 	for _, cell in self.cells do
@@ -355,38 +440,31 @@ function ItemGrid.clear(self: ItemGrid)
 	self.frame.CanvasSize = UDim2.new()
 end
 
--- Yields until prices are known. Returns nil when `clear` or another `show` replaced this one meanwhile.
-function ItemGrid.show(self: ItemGrid, assetIds: { number }): Offer?
-	local wasSelected = cellAround(self, GuiService.SelectedObject) ~= nil
-	self:clear()
+-- Yields until prices are known. `pieceIds` are clothing and accessories, `bodyIds` can only be bought. Items
+-- that were on show already keep their cells, so a changed look doesn't scroll the grid back to the top.
+function ItemGrid.show(self: ItemGrid, pieceIds: { number }, bodyIds: { number })
+	self.version += 1
+	self.items = nil
 	local version = self.version
-	for order, assetId in assetIds do
-		table.insert(self.cells, createCell(self, assetId, order))
-	end
-	local rows = math.ceil(#assetIds / COLUMNS)
-	self.frame.CanvasSize = UDim2.fromOffset(0, TOP_PADDING + rows * (CELL_SIZE.Y + CELL_GAP))
-	local first = self.cells[1]
-	leadNeighboursTo(self, first)
-	if wasSelected and first then
-		GuiService.SelectedObject = first.root
-	end
 
-	local items = ItemDetails.fetch(assetIds)
-	if self.version ~= version then
-		return nil
-	end
-	local offer: Offer = { assetIds = {}, total = 0, isComplete = true }
-	for _, cell in self.cells do
-		local item = items[cell.assetId]
-		describe(self, cell, item)
-		if not item then
-			offer.isComplete = false
-		elseif item.price then
-			table.insert(offer.assetIds, item.id)
-			offer.total += item.price
+	local assetIds = table.move(bodyIds, 1, #bodyIds, #pieceIds + 1, table.clone(pieceIds))
+	local cells: { Cell } = {}
+	local newIds: { number } = {}
+	for order, assetId in assetIds do
+		local shown = cellOf(self, assetId)
+		if not shown then
+			table.insert(newIds, assetId)
 		end
+		cells[order] = shown or createCell(self, assetId, if order <= #pieceIds then self.pieceAction else nil)
 	end
-	return offer
+	replaceCells(self, cells)
+
+	Ownership.lookUp(newIds)
+	local items = ItemDetails.fetch(assetIds)
+	if self.version == version then
+		self.items = items
+		refresh(self)
+	end
 end
 
 return ItemGrid

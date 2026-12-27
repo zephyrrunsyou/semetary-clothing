@@ -7,6 +7,8 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(script.Parent.Parent.RateLimiter)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 
+local GONE_NOTICE = "too late. that fit is gone"
+
 local WardrobeService = {}
 
 -- What each player is trying on; nil while they wear their own avatar.
@@ -18,6 +20,15 @@ local mayChange = RateLimiter.new(6, 0.5)
 local function humanoidOf(player: Player): Humanoid?
 	local character = player.Character
 	return if character then character:FindFirstChildOfClass("Humanoid") else nil
+end
+
+-- What someone in this server has on. `wearer` is what a client sent: anything, or nil for a player who left.
+function WardrobeService.lookOf(wearer: unknown): HumanoidDescription?
+	if typeof(wearer) ~= "Instance" or not wearer:IsA("Player") or wearer.Parent ~= Players then
+		return nil
+	end
+	local humanoid = humanoidOf(wearer)
+	return if humanoid and humanoid.Health > 0 then humanoid:GetAppliedDescription() else nil
 end
 
 -- Applying takes a moment. The loop already running picks up a newer look or a respawn.
@@ -71,7 +82,7 @@ local function onTryOutfit(player: Player, code: unknown)
 	end
 end
 
-local function onTryItem(player: Player, assetId: unknown)
+local function onTryItem(player: Player, assetId: unknown, wearer: unknown)
 	if not mayChange(player) or typeof(assetId) ~= "number" then
 		return
 	end
@@ -80,7 +91,39 @@ local function onTryItem(player: Player, assetId: unknown)
 		change(player, function(description)
 			Wardrobe.wear(description, assetId, slot)
 		end)
+		return
 	end
+	local look = WardrobeService.lookOf(wearer)
+	if look and table.find(Wardrobe.pieceIds(look), assetId) then
+		change(player, function(description)
+			Wardrobe.copyPiece(look, description, assetId)
+		end)
+	else
+		Net.Notice:FireClient(player, GONE_NOTICE)
+	end
+end
+
+local function onCopyLook(player: Player, wearer: unknown)
+	if not mayChange(player) then
+		return
+	end
+	local look = WardrobeService.lookOf(wearer)
+	if look then
+		change(player, function(description)
+			Wardrobe.copyLook(look, description)
+		end)
+	else
+		Net.Notice:FireClient(player, GONE_NOTICE)
+	end
+end
+
+local function onTakeOff(player: Player, assetId: unknown)
+	if not mayChange(player) or typeof(assetId) ~= "number" then
+		return
+	end
+	change(player, function(description)
+		Wardrobe.takeOff(description, assetId)
+	end)
 end
 
 local function onResetAvatar(player: Player)
@@ -118,6 +161,8 @@ function WardrobeService.start()
 	end)
 	Net.TryOutfit.OnServerEvent:Connect(onTryOutfit)
 	Net.TryItem.OnServerEvent:Connect(onTryItem)
+	Net.CopyLook.OnServerEvent:Connect(onCopyLook)
+	Net.TakeOff.OnServerEvent:Connect(onTakeOff)
 	Net.ResetAvatar.OnServerEvent:Connect(onResetAvatar)
 end
 
