@@ -6,8 +6,6 @@ local New = require(script.Parent.Parent.Ui.New)
 local ViewerController = require(script.Parent.ViewerController)
 
 local PROMPT_NAME = "ViewFit"
--- 80 pixels down. Next to a mannequin both prompts show at once, and the mannequin's is higher up.
-local PROMPT_OFFSET = Vector2.new(0, -80)
 
 local PlayerFitController = {}
 
@@ -27,6 +25,7 @@ local function addPrompt(part: Instance)
 		New("ProximityPrompt", {
 			Name = PROMPT_NAME,
 			ActionText = "View Fit",
+			Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally,
 			GamepadKeyCode = Enum.KeyCode.ButtonY,
 			HoldDuration = 0.25,
 			KeyboardKeyCode = Enum.KeyCode.F,
@@ -34,7 +33,6 @@ local function addPrompt(part: Instance)
 			ObjectText = player.DisplayName,
 			Parent = part,
 			RequiresLineOfSight = false,
-			UIOffset = PROMPT_OFFSET,
 		})
 	end
 end

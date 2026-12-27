@@ -82,6 +82,8 @@ local function build(outfit: Outfit, pedestal: BasePart, folder: Folder)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "ViewOutfit"
 	prompt.ActionText = "View Outfit"
+	-- Near other players only the prompt the camera points at shows. Theirs is set to this too.
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.OneGlobally
 	prompt.HoldDuration = 0.25
 	prompt.MaxActivationDistance = 9
 	prompt.ObjectText = outfit.code
