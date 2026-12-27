@@ -11,20 +11,28 @@ local LiveFeedService = require(script.Parent.LiveFeedService)
 local Net = require(ReplicatedStorage.Shared.Net)
 local RateLimiter = require(script.Parent.Parent.RateLimiter)
 local SpendService = require(script.Parent.SpendService)
-local Types = require(ReplicatedStorage.Shared.Types)
 local Wardrobe = require(ReplicatedStorage.Shared.Wardrobe)
 
-type Items = { [number]: Types.Item }
+type Customer = {
+	-- Whether they own an item. Missing when Roblox couldn't tell; a sale turns it from false to true.
+	owns: { [number]: boolean },
+	cart: { number },
+	-- Can still be the one being paid: a second prompt doesn't open while the first is showing.
+	previousCart: { number },
+}
 
 -- A new item can take a moment to show up in the buyer's inventory.
 local OWNERSHIP_CHECK_DELAYS = { 0, 2, 5, 10 }
+local OWNERSHIP_ATTEMPTS = 2
+
+local BROKEN_NOTICE = "the register is broken. try again ig"
 
 local PurchaseService = {}
 
--- What the last prompt offered each player, without the items they owned already.
-local offers: { [Player]: Items } = {}
+local customers: { [Player]: Customer } = {}
 
 local mayBuy = RateLimiter.new(4, 1.5)
+local mayReport = RateLimiter.new(4, 1.5)
 
 local function wornIds(player: Player): { number }
 	local character = player.Character
@@ -32,31 +40,76 @@ local function wornIds(player: Player): { number }
 	return if humanoid then Wardrobe.assetIds(humanoid:GetAppliedDescription()) else {}
 end
 
-local function owns(player: Player, assetId: number): boolean
-	local ok, result = pcall(function()
-		return MarketplaceService:PlayerOwnsAssetAsync(player, assetId)
-	end)
-	return ok and result
+local function askIfOwned(player: Player, assetId: number): boolean?
+	for _ = 1, OWNERSHIP_ATTEMPTS do
+		local ok, isOwned = pcall(function()
+			return MarketplaceService:PlayerOwnsAssetAsync(player, assetId)
+		end)
+		if ok then
+			return isOwned
+		end
+	end
+	return nil
 end
 
--- Yields until every id has been checked.
-local function ownedAmong(player: Player, assetIds: { number }): { [number]: boolean }
-	local owned: { [number]: boolean } = {}
-	local remaining = #assetIds
+local function recordSale(player: Player, assetId: number)
+	local item = ItemDetails.peek(assetId)
+	if not item or not item.price then
+		return
+	end
+	SpendService.record(player, item.price)
+	task.spawn(LiveFeedService.announce, {
+		userId = player.UserId,
+		name = player.Name,
+		itemId = assetId,
+		itemName = item.name,
+		price = item.price,
+	})
+end
+
+-- Yields until all items have been looked up. Records a sale for each one the player got since the last look.
+local function updateOwnership(player: Player, customer: Customer, assetIds: { number })
+	local owns = customer.owns
+	local unanswered = 0
 	for _, assetId in assetIds do
+		if owns[assetId] then
+			continue
+		end
+		unanswered += 1
 		task.spawn(function()
-			owned[assetId] = owns(player, assetId)
-			remaining -= 1
+			local isOwned = askIfOwned(player, assetId)
+			local wasOwned = owns[assetId]
+			if isOwned ~= nil and not wasOwned then
+				owns[assetId] = isOwned
+			end
+			if isOwned and wasOwned == false then
+				recordSale(player, assetId)
+			end
+			unanswered -= 1
 		end)
 	end
-	while remaining > 0 do
+	while unanswered > 0 do
 		task.wait()
 	end
-	return owned
+end
+
+local function openPrompt(player: Player, assetIds: { number })
+	local lineItems = {}
+	for _, assetId in assetIds do
+		table.insert(lineItems, { Type = Enum.MarketplaceProductType.AvatarAsset, Id = tostring(assetId) })
+	end
+	local ok, problem = pcall(function()
+		MarketplaceService:PromptBulkPurchase(player, lineItems, {})
+	end)
+	if not ok then
+		warn(`Couldn't open the purchase prompt: {problem}`)
+		Net.Notice:FireClient(player, BROKEN_NOTICE)
+	end
 end
 
 local function onBuyItems(player: Player, requested: unknown)
-	if not mayBuy(player) then
+	local customer = customers[player]
+	if not customer or not mayBuy(player) then
 		return
 	end
 	local worn = wornIds(player)
@@ -68,76 +121,75 @@ local function onBuyItems(player: Player, requested: unknown)
 	end
 
 	local items = ItemDetails.fetch(assetIds)
-	local owned = ownedAmong(player, assetIds)
-	local offer: Items = {}
-	local lineItems = {}
-	local isAnyOnSale = false
+	if next(items) == nil then
+		Net.Notice:FireClient(player, BROKEN_NOTICE)
+		return
+	end
+	local onSale: { number } = {}
 	for _, assetId in assetIds do
-		local item = items[assetId]
-		if item and item.price then
-			isAnyOnSale = true
-			if not owned[assetId] then
-				offer[assetId] = item
-				table.insert(lineItems, { Type = Enum.MarketplaceProductType.AvatarAsset, Id = tostring(assetId) })
-			end
+		if items[assetId] and items[assetId].price then
+			table.insert(onSale, assetId)
 		end
 	end
+	if #onSale == 0 then
+		Net.Notice:FireClient(player, "that's off sale. unlucky")
+		return
+	end
 
-	if #lineItems == 0 then
-		Net.Notice:FireClient(player, if isAnyOnSale then "you already own that ig" else "that's off sale. unlucky")
+	updateOwnership(player, customer, onSale)
+	local cart: { number } = {}
+	for _, assetId in onSale do
+		if not customer.owns[assetId] then
+			table.insert(cart, assetId)
+		end
+	end
+	if #cart == 0 then
+		Net.Notice:FireClient(player, "you already own that ig")
 		return
 	end
-	if player.Parent ~= Players then
-		return
-	end
-	offers[player] = offer
-	local ok, problem = pcall(function()
-		MarketplaceService:PromptBulkPurchase(player, lineItems, {})
-	end)
-	if not ok then
-		warn(`Couldn't open the purchase prompt: {problem}`)
-		Net.Notice:FireClient(player, "the register is broken. try again ig")
+	if customers[player] == customer then
+		customer.previousCart = customer.cart
+		customer.cart = cart
+		openPrompt(player, cart)
 	end
 end
 
 -- The client says when its prompt closed, but only a change of ownership counts as a sale.
 local function onPurchaseFinished(player: Player)
-	local offer = offers[player]
-	offers[player] = nil
-	if not offer then
+	local customer = customers[player]
+	if not customer or not mayReport(player) then
 		return
 	end
-
+	local cart, previousCart = customer.cart, customer.previousCart
 	for _, delaySeconds in OWNERSHIP_CHECK_DELAYS do
 		task.wait(delaySeconds)
-		local unsettled: { number } = {}
-		for assetId in offer do
-			table.insert(unsettled, assetId)
-		end
-		if #unsettled == 0 or player.Parent ~= Players then
+		if customers[player] ~= customer then
 			return
 		end
-		for assetId, isOwned in ownedAmong(player, unsettled) do
-			if isOwned then
-				local item = offer[assetId]
-				offer[assetId] = nil
-				SpendService.record(player, item.price :: number)
-				task.spawn(LiveFeedService.announce, {
-					userId = player.UserId,
-					name = player.Name,
-					itemId = assetId,
-					itemName = item.name,
-					price = item.price :: number,
-				})
-			end
-		end
+		updateOwnership(player, customer, cart)
+		updateOwnership(player, customer, previousCart)
+	end
+end
+
+local function onPlayerAdded(player: Player)
+	customers[player] = { owns = {}, cart = {}, previousCart = {} }
+end
+
+local function onPlayerRemoving(player: Player)
+	local customer = customers[player]
+	customers[player] = nil
+	if customer then
+		-- Nothing reports a purchase when the player leaves with the prompt still open.
+		updateOwnership(player, customer, customer.cart)
 	end
 end
 
 function PurchaseService.start()
-	Players.PlayerRemoving:Connect(function(player)
-		offers[player] = nil
-	end)
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	Net.BuyItems.OnServerEvent:Connect(onBuyItems)
 	Net.PurchaseFinished.OnServerEvent:Connect(onPurchaseFinished)
 end
