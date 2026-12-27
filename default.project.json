@@ -28,6 +28,11 @@
 				"RespawnTime": 1
 			}
 		},
+		"TextChatService": {
+			"$properties": {
+				"ChatVersion": "TextChatService"
+			}
+		},
 		"Workspace": {
 			"$properties": {
 				"AllowThirdPartySales": true,
