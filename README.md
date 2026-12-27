@@ -4,10 +4,10 @@ A Roblox homestore for the [semetary.](https://www.roblox.com/communities/612199
 
 ![semetary.](page/thumbnails/1-semetary.png)
 
-- **Mannequins** line a graveyard street, white fits on the left and black ones on the right. Hold E next to one (or tap its prompt) to see every piece, try it all on, or buy it in one prompt. Pieces you already own aren't charged again.
-- **All Fits** shows every outfit on one screen, with the fit of the day first. **Random Fit** picks one for you.
+- **Mannequins** line a graveyard street, white fits on the left and black ones on the right. Hold E next to one (or its prompt on a phone) to see every piece, try it all on, or buy it in one prompt. Pieces you already own aren't charged again.
+- **All Fits** shows every outfit in one window, ten to a page (four on a phone), with the fit of the day first. **Random Fit** picks one for you.
 - **Outfit codes** take you straight to a mannequin. Its code is on the prompt.
-- **Other players' fits** can be tried on and bought too. Hold F next to someone (or tap their prompt).
+- **Other players' fits** can be tried on and bought too. Hold F next to someone (or their prompt on a phone).
 - **Currently Wearing** lists what you have on, with prices, and takes pieces off. **Save To Roblox** keeps the look as an outfit or as your avatar, once you own the pieces.
 - **Boards** behind the spawn show who spent the most and what people are buying right now, on every server.
 - **Posters** advertise the community's tees and invite players to join it.
