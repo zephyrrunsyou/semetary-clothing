@@ -84,11 +84,11 @@ local bar: Frame = New("Frame", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromScale(0.5, 1),
 	Size = UDim2.fromOffset(BAR_WIDTH, PANEL_BOTTOM + PANEL_HEIGHT),
+	Visible = not Window.isAnyOpen(),
 }, { drawer, scale })
 local screen: ScreenGui = New("ScreenGui", {
 	Name = "CodeBar",
 	DisplayOrder = 10,
-	Enabled = not Window.isAnyOpen(),
 	Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
 	ResetOnSpawn = false,
 	ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets,
@@ -214,7 +214,7 @@ function CodeBarController.start()
 	end)
 	Window.OpenChanged:Connect(function(isWindowOpen)
 		setOpen(false)
-		screen.Enabled = not isWindowOpen
+		bar.Visible = not isWindowOpen
 	end)
 end
 

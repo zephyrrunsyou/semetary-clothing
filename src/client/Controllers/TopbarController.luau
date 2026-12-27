@@ -9,12 +9,14 @@ local UserInputService = game:GetService("UserInputService")
 
 local BrowseController = require(script.Parent.BrowseController)
 local CommunityController = require(script.Parent.CommunityController)
+local CrowdController = require(script.Parent.CrowdController)
 local Icon = require(script.Parent.Parent.Ui.Icon)
 local MovementController = require(script.Parent.MovementController)
 local MusicController = require(script.Parent.MusicController)
 local Net = require(ReplicatedStorage.Shared.Net)
 local New = require(script.Parent.Parent.Ui.New)
 local Notices = require(script.Parent.Parent.Ui.Notices)
+local PhotoController = require(script.Parent.PhotoController)
 local PoseController = require(script.Parent.PoseController)
 local RandomFitController = require(script.Parent.RandomFitController)
 local Responsive = require(script.Parent.Parent.Ui.Responsive)
@@ -306,10 +308,16 @@ local function fillMenu()
 		Net.ResetAvatar:FireServer()
 	end)
 	addAction({ icon = "two-stacked-dice", label = "Random Fit" }, RandomFitController.visit)
+	addAction({ icon = "photo-camera", label = "Photo Mode" }, PhotoController.enter)
 	addToggle(
 		{ icon = "pause-large", label = "Stop Animations" },
 		{ icon = "play-large", label = "Play Animations" },
 		PoseController.toggleFrozen
+	)
+	addToggle(
+		{ icon = "eye-slash", label = "Hide Players" },
+		{ icon = "eye", label = "Show Players" },
+		CrowdController.toggleHidden
 	)
 	addAction({ icon = "person-plus", label = "Invite Friends" }, inviteFriends)
 	addAction({ icon = "three-people", label = "Join Community" }, CommunityController.askToJoin)
