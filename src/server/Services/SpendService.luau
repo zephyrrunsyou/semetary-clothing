@@ -2,22 +2,29 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local UserService = game:GetService("UserService")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
 local Format = require(ReplicatedStorage.Shared.Format)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Retry = require(script.Parent.Parent.Retry)
 local Types = require(ReplicatedStorage.Shared.Types)
 
-local STORE_NAME = "RobuxSpent"
+-- Nothing bought in Studio is paid for, so it must not reach the live board.
+local STORE_NAME = if RunService:IsStudio() then "RobuxSpentStudio" else "RobuxSpent"
 local STAT_NAME = `{Format.RobuxGlyph} Spent`
-local SAVE_ATTEMPTS = 4
+local LOAD_ATTEMPTS = 4
 
 local SpendService = {}
 
 local topSpenders: { Types.Spender } = {}
 local refreshAt = 0
+
+-- What each user spent since their last successful save.
+local unsaved: { [number]: number } = {}
+local savesRunning = 0
 
 -- nil in a place that isn't published or has no API access.
 local store: OrderedDataStore? = nil
@@ -50,31 +57,35 @@ local function onPlayerAdded(player: Player)
 	if not openedStore then
 		return
 	end
-	local ok, saved = pcall(function()
-		return openedStore:GetAsync(tostring(player.UserId))
+	local saved = Retry.call(`load what {player.Name} spent`, LOAD_ATTEMPTS, function(): number
+		return openedStore:GetAsync(tostring(player.UserId)) or 0
 	end)
-	if ok then
-		-- Added, not assigned: a purchase may have landed while this was loading.
-		stat.Value += saved or 0
-	else
-		warn(`Couldn't load what {player.Name} spent: {saved}`)
+	-- Added, not assigned: a purchase may have landed while this was loading.
+	stat.Value += saved or 0
+end
+
+-- What fails to save goes back to `unsaved` for the next refresh.
+local function save(userId: number)
+	local openedStore = store
+	local amount = unsaved[userId]
+	if not openedStore or not amount then
+		return
+	end
+	unsaved[userId] = nil
+	savesRunning += 1
+	local ok, problem = pcall(function()
+		openedStore:IncrementAsync(tostring(userId), amount)
+	end)
+	savesRunning -= 1
+	if not ok then
+		warn(`Couldn't save {amount} spent by {userId}: {problem}`)
+		unsaved[userId] = (unsaved[userId] or 0) + amount
 	end
 end
 
-local function save(userId: number, amount: number)
-	local openedStore = store
-	if not openedStore then
-		return
-	end
-	for attempt = 1, SAVE_ATTEMPTS do
-		local ok, problem = pcall(function()
-			openedStore:IncrementAsync(tostring(userId), amount)
-		end)
-		if ok then
-			return
-		end
-		warn(`Saving {amount} spent by {userId}, attempt {attempt}: {problem}`)
-		task.wait(2 ^ attempt)
+local function saveAll()
+	for userId in table.clone(unsaved) do
+		task.spawn(save, userId)
 	end
 end
 
@@ -119,7 +130,10 @@ function SpendService.record(player: Player, amount: number)
 	if stat then
 		stat.Value += amount
 	end
-	task.spawn(save, player.UserId, amount)
+	if store then
+		unsaved[player.UserId] = (unsaved[player.UserId] or 0) + amount
+		task.spawn(save, player.UserId)
+	end
 end
 
 function SpendService.topSpenders(): ({ Types.Spender }, number)
@@ -132,7 +146,14 @@ function SpendService.start()
 	for _, player in Players:GetPlayers() do
 		task.spawn(onPlayerAdded, player)
 	end
+	game:BindToClose(function()
+		saveAll()
+		while savesRunning > 0 do
+			task.wait()
+		end
+	end)
 	while true do
+		saveAll()
 		refresh()
 		task.wait(Config.SpendersRefreshSeconds)
 	end
