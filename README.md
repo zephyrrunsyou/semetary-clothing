@@ -29,7 +29,7 @@ The files are the source of truth. Changes made in Studio are lost with the next
 
 ## Publish it
 
-1. In Studio, choose **File > Publish As** and pick **semetary.** as the creator, not your own account. Roblox pays the owner of the game 40% of every item sold in it, and the creator of the item 30%. With the community as the owner, it earns 70% on its own tees and 40% on everything else in an outfit.
+1. In Studio, choose **File > Publish As** and pick **semetary.** as the creator, not your own account. Roblox pays the owner of the game 40% of every item sold in it (10% of a Limited that a player resells), and the creator of the item 30%. With the community as the owner, it earns 70% on its own tees and 40% on everything else in an outfit.
 2. Still in Studio, turn on **Allow Third Party Sales** under **File > Experience Settings > Security**. Without it only the community's own tees can be sold. Check in the **Avatar Settings** window that avatars are **R6 Only**.
 3. Fill in the page with [page/listing.md](page/listing.md). It has the name, the description, the images and the settings.
 4. Release it with **File > Publish > Continue**: until then only the community's developers can join. The community owner must have passed Roblox's age check. [Who can play](page/listing.md#who-can-play) explains how to open the game to everyone.
