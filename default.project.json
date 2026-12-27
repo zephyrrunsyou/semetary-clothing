@@ -1,0 +1,107 @@
+{
+	"name": "semetary",
+	"tree": {
+		"$className": "DataModel",
+		"ReplicatedStorage": {
+			"Shared": { "$path": "src/shared" }
+		},
+		"ServerScriptService": {
+			"Server": { "$path": "src/server" }
+		},
+		"StarterPlayer": {
+			"$properties": {
+				"GameSettingsAvatar": "R6",
+				"CameraMaxZoomDistance": 60,
+				"HealthDisplayDistance": 0
+			},
+			"StarterPlayerScripts": {
+				"Client": { "$path": "src/client" }
+			}
+		},
+		"StarterGui": {
+			"$properties": {
+				"ScreenOrientation": "LandscapeSensor"
+			}
+		},
+		"Players": {
+			"$properties": {
+				"RespawnTime": 1
+			}
+		},
+		"TextChatService": {
+			"$properties": {
+				"ChatVersion": "TextChatService",
+				"PlatformIntegratedChat": "Disabled"
+			}
+		},
+		"Workspace": {
+			"$properties": {
+				"AllowThirdPartySales": true,
+				"StreamingEnabled": true,
+				"StreamingMinRadius": 128,
+				"StreamingTargetRadius": 512,
+				"FallenPartsDestroyHeight": -60
+			},
+			"Map": { "$path": "assets/Map.rbxm" },
+			"Terrain": {
+				"$className": "Terrain",
+				"Clouds": {
+					"$className": "Clouds",
+					"$properties": {
+						"Cover": 0.6,
+						"Density": 0.65,
+						"Color": [0.8, 0.8, 0.8]
+					}
+				}
+			}
+		},
+		"Lighting": {
+			"$attributes": {
+				"RBX_LightingTechnologyUnifiedMigration": true
+			},
+			"$properties": {
+				"Technology": "Unified",
+				"LightingStyle": "Realistic",
+				"ClockTime": 0,
+				"GeographicLatitude": -62,
+				"Brightness": 5,
+				"Ambient": [0.4, 0.4, 0.41],
+				"OutdoorAmbient": [0.4, 0.4, 0.41],
+				"EnvironmentDiffuseScale": 0,
+				"EnvironmentSpecularScale": 0.2,
+				"GlobalShadows": true
+			},
+			"Sky": {
+				"$className": "Sky",
+				"$properties": {
+					"StarCount": 1200,
+					"MoonAngularSize": 11,
+					"SkyboxBk": "rbxasset://textures/blackBkg_square.png",
+					"SkyboxDn": "rbxasset://textures/blackBkg_square.png",
+					"SkyboxFt": "rbxasset://textures/blackBkg_square.png",
+					"SkyboxLf": "rbxasset://textures/blackBkg_square.png",
+					"SkyboxRt": "rbxasset://textures/blackBkg_square.png",
+					"SkyboxUp": "rbxasset://textures/blackBkg_square.png"
+				}
+			},
+			"Atmosphere": {
+				"$className": "Atmosphere",
+				"$properties": {
+					"Density": 0.28,
+					"Color": [0.3, 0.3, 0.3],
+					"Decay": [0.1, 0.1, 0.1],
+					"Haze": 2.4,
+					"Glare": 2
+				}
+			},
+			"Bloom": {
+				"$className": "BloomEffect",
+				"$properties": {
+					"Intensity": 0.6,
+					"Size": 28,
+					"Threshold": 2.4
+				}
+			}
+		}
+	}
+}
